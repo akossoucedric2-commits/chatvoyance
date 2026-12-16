@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tableau de bord Voyant — Chat</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0;
+      background: #100e17;
+      color: #f3effa;
+      min-height: 100vh;
+      padding: 16px;
+    }
+    .auth-box {
+      max-width: 380px;
+      margin: 80px auto;
+      background: #1b1726;
+      border: 1px solid #302847;
+      border-radius: 14px;
+      padding: 24px;
+    }
+    .auth-box h1 {
+      margin: 0 0 8px;
+      font-size: 1.25rem;
+    }
+    .auth-box p {
+      margin: 0 0 16px;
+      color: #b7aed0;
+      font-size: 0.9rem;
+    }
+    .auth-box input {
+      width: 100%;
+      padding: 11px 12px;
+      margin-bottom: 12px;
+      border-radius: 8px;
+      border: 1px solid #3c3357;
+      background: #13101c;
+      color: #fff;
+      font-size: 1rem;
+    }
+    .auth-box button {
+      width: 100%;
+      padding: 11px 16px;
+      border: none;
+      border-radius: 8px;
+      background: #7c4dff;
+      color: #fff;
+      font-weight: 600;
+      font-size: 0.95rem;
+      cursor: pointer;
+    }
+    .auth-box button:hover { background: #6938f5; }
+    .auth-error {
+      color: #ff7b93;
+      font-size: 0.85rem;
+      margin-top: 10px;
+      min-height: 18px;
+    }
+    .layout {
+      display: none;
+      max-width: 960px;
+      margin: 0 auto;
+      grid-template-columns: 290px 1fr;
+      gap: 16px;
+      min-height: 85vh;
+    }
+    .layout.authenticated {
+      display: grid;
+    }
+    @media (max-width: 720px) {
+      .layout.authenticated { grid-template-columns: 1fr; }
+    }
+    .panel {
+      background: #1b1726;
+      border: 1px solid #302847;
+      border-radius: 14px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+    }
+    h2 { margin: 0 0 12px; font-size: 1.05rem; }
+    #sessions-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      overflow-y: auto;
+    }
+    .session-item {
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: #13101c;
+      border: 1px solid #29223d;
+      cursor: pointer;
+      text-align: left;
+      color: #f3effa;
+    }
+    .session-item.active {
+      border-color: #7c4dff;
+      background: #271f3d;
+    }
+    .session-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-weight: 600;
+      font-size: 0.92rem;
+    }
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      display: inline-block;
+      margin-right: 6px;
+    }
+    .dot.on { background: #38d996; }
+    .dot.off { background: #766e8d; }
+    .session-formula {
+      font-size: 0.78rem;
+      color: #c2b6e6;
+      margin-top: 4px;
+    }
+    .chat-header {
+      padding-bottom: 12px;
+      border-bottom: 1px solid #302847;
+      margin-bottom: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .badge {
+      background: #2b2440;
+      color: #d6c7ff;
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+    }
+    #admin-messages {
+      flex: 1;
+      min-height: 320px;
+      max-height: 55vh;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 10px;
+      background: #13101c;
+      border-radius: 10px;
+      border: 1px solid #29223d;
+      margin-bottom: 12px;
+    }
+    .msg {
+      max-width: 80%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 0.92rem;
+      line-height: 1.4;
+    }
+    .msg.admin {
+      align-self: flex-end;
+      background: #5b34c9;
+      color: #fff;
+    }
+    .msg.client {
+      align-self: flex-start;
+      background: #2a243b;
+      color: #f3effa;
+    }
+    .meta {
+      font-size: 0.72rem;
+      opacity: 0.75;
+      margin-top: 4px;
+      text-align: right;
+    }
+    #reply-form { display: flex; gap: 8px; }
+    #reply-input {
+      flex: 1;
+      padding: 11px 12px;
+      border-radius: 8px;
+      border: 1px solid #3c3357;
+      background: #13101c;
+      color: #fff;
+      font-size: 0.95rem;
+    }
+    button.send-btn {
+      padding: 11px 18px;
+      border: none;
+      border-radius: 8px;
+      background: #7c4dff;
+      color: #fff;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.send-btn:hover { background: #6938f5; }
+    .empty { color: #8c82a8; font-size: 0.9rem; margin: auto; text-align: center; }
+  </style>
+</head>
+<body>
+  <div id="auth-box" class="auth-box">
+    <h1>Accès administrateur</h1>
+    <p>Entre le code secret pour ouvrir le tableau de bord.</p>
+    <form id="auth-form">
+      <input id="admin-code-input" type="password" inputmode="numeric" placeholder="Code d'accès" autocomplete="current-password" required />
+      <button type="submit">Déverrouiller</button>
+    </form>
+    <div id="auth-error" class="auth-error"></div>
+  </div>
+
+  <div id="admin-layout" class="layout">
+    <div class="panel">
+      <h2>Clients en discussion</h2>
+      <div id="sessions-list">
+        <div class="empty">Aucun client connecté pour l'instant.</div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="chat-header">
+        <strong id="active-client-name">Sélectionne un client</strong>
+        <span id="active-client-formula" class="badge">—</span>
+      </div>
+
+      <div id="admin-messages">
+        <div class="empty">Clique sur un client à gauche pour voir et répondre.</div>
+      </div>
+
+      <form id="reply-form">
+        <input id="reply-input" type="text" placeholder="Écris ta réponse..." autocomplete="off" disabled />
+        <button class="send-btn" type="submit" disabled>Répondre</button>
+      </form>
+    </div>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    const socket = io();
+
+    const authBox = document.getElementById('auth-box');
+    const authForm = document.getElementById('auth-form');
+    const codeInput = document.getElementById('admin-code-input');
+    const authError = document.getElementById('auth-error');
+    const adminLayout = document.getElementById('admin-layout');
+
+    const sessionsListEl = document.getElementById('sessions-list');
+    const messagesEl = document.getElementById('admin-messages');
+    const activeNameEl = document.getElementById('active-client-name');
+    const activeFormulaEl = document.getElementById('active-client-formula');
+    const replyForm = document.getElementById('reply-form');
+    const replyInput = document.getElementById('reply-input');
+    const replyBtn = replyForm.querySelector('button');
+
+    let sessionsMap = {};
+    let selectedSessionId = null;
+    let currentCode = sessionStorage.getItem('voyance_admin_code') || '';
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function tryAdminJoin(code) {
+      socket.emit('admin:join', { code });
+    }
+
+    socket.on('connect', () => {
+      if (currentCode) {
+        tryAdminJoin(currentCode);
+      }
+    });
+
+    authForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const code = codeInput.value.trim();
+      if (!code) return;
+      currentCode = code;
+      authError.textContent = '';
+      tryAdminJoin(code);
+    });
+
+    socket.on('admin:auth_ok', () => {
+      sessionStorage.setItem('voyance_admin_code', currentCode);
+      authBox.style.display = 'none';
+      adminLayout.classList.add('authenticated');
+      authError.textContent = '';
+    });
+
+    socket.on('admin:auth_error', (message) => {
+      sessionStorage.removeItem('voyance_admin_code');
+      authBox.style.display = 'block';
+      adminLayout.classList.remove('authenticated');
+      authError.textContent = message || 'Code incorrect.';
+      codeInput.focus();
+    });
+
+    function renderSessions() {
+      const list = Object.values(sessionsMap);
+      if (list.length === 0) {
+        sessionsListEl.innerHTML = '<div class="empty">Aucun client connecté pour l\'instant.</div>';
+        return;
+      }
+
+      sessionsListEl.innerHTML = '';
+      list.forEach((s) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'session-item' + (s.sessionId === selectedSessionId ? ' active' : '');
+        const langTag = s.lang ? ` · ${String(s.lang).toUpperCase()}` : '';
+        btn.innerHTML = `
+          <div class="session-top">
+            <span><span class="dot ${s.online ? 'on' : 'off'}"></span>${escapeHtml(s.name)}</span>
+          </div>
+          <div class="session-formula">${escapeHtml(s.formula)}${escapeHtml(langTag)}</div>
+        `;
+        btn.addEventListener('click', () => selectSession(s.sessionId));
+        sessionsListEl.appendChild(btn);
+      });
+    }
+
+    function selectSession(sessionId) {
+      selectedSessionId = sessionId;
+      const s = sessionsMap[sessionId];
+      renderSessions();
+
+      if (!s) return;
+      activeNameEl.textContent = s.name;
+      activeFormulaEl.textContent = s.formula;
+      replyInput.disabled = false;
+      replyBtn.disabled = false;
+
+      messagesEl.innerHTML = '';
+      if (!s.messages || s.messages.length === 0) {
+        messagesEl.innerHTML = '<div class="empty">Aucun message pour le moment.</div>';
+        return;
+      }
+      s.messages.forEach(appendMessageBubble);
+    }
+
+    function appendMessageBubble(msg) {
+      const emptyEl = messagesEl.querySelector('.empty');
+      if (emptyEl) emptyEl.remove();
+
+      const div = document.createElement('div');
+      div.className = 'msg ' + (msg.sender === 'admin' ? 'admin' : 'client');
+      div.innerHTML = `
+        <div>${escapeHtml(msg.text)}</div>
+        <div class="meta">${escapeHtml(msg.author)} · ${escapeHtml(msg.time)}</div>
+      `;
+      messagesEl.appendChild(div);
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+    }
+
+    socket.on('admin:sessions_update', (sessionsArray) => {
+      sessionsMap = {};
+      sessionsArray.forEach((s) => {
+        sessionsMap[s.sessionId] = s;
+      });
+      if (!selectedSessionId && sessionsArray.length > 0) {
+        selectedSessionId = sessionsArray[0].sessionId;
+      }
+      renderSessions();
+      if (selectedSessionId && sessionsMap[selectedSessionId]) {
+        selectSession(selectedSessionId);
+      }
+    });
+
+    socket.on('chat:message', ({ sessionId, msg }) => {
+      if (!sessionsMap[sessionId]) {
+        sessionsMap[sessionId] = { sessionId, name: msg.author, formula: '', online: true, messages: [] };
+      }
+      sessionsMap[sessionId].messages.push(msg);
+      if (sessionId === selectedSessionId) {
+        appendMessageBubble(msg);
+      }
+    });
+
+    replyForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (!selectedSessionId) return;
+      const text = replyInput.value.trim();
+      if (!text) return;
+
+      socket.emit('admin:message', { sessionId: selectedSessionId, text });
+      replyInput.value = '';
+      replyInput.focus();
+    });
+  </script>
+</body>
+</html>
