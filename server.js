@@ -2,6 +2,7 @@ const express = require('express');
 const http = require('http');
 const { Server } = require('socket.io');
 const path = require('path');
+const fs = require('fs');
 
 const app = express();
 const server = http.createServer(app);
@@ -9,64 +10,144 @@ const io = new Server(server);
 
 const ADMIN_CODE = process.env.ADMIN_PASSWORD || '5258';
 
-// Sert les fichiers publics (index.html, client.html, etc.)
+const DATA_DIR = path.join(__dirname, 'data');
+const DATA_FILE = path.join(DATA_DIR, 'sessions.json');
+
+function loadSessions() {
+  try {
+    if (!fs.existsSync(DATA_FILE)) return {};
+    const raw = fs.readFileSync(DATA_FILE, 'utf8');
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object') return {};
+
+    // Au démarrage, personne n'est connecté en temps réel tant qu'un socket ne se reconnecte pas
+    Object.values(parsed).forEach((s) => {
+      s.online = false;
+      if (!Array.isArray(s.messages)) s.messages = [];
+      if (!s.lastActivity) s.lastActivity = 0;
+    });
+    return parsed;
+  } catch {
+    return {};
+  }
+}
+
+let saveTimer = null;
+function saveSessions() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    try {
+      fs.mkdirSync(DATA_DIR, { recursive: true });
+      const tmpFile = `${DATA_FILE}.tmp`;
+      fs.writeFileSync(tmpFile, JSON.stringify(sessions, null, 2), 'utf8');
+      fs.renameSync(tmpFile, DATA_FILE);
+    } catch (err) {
+      console.error('Erreur sauvegarde sessions:', err.message);
+    }
+  }, 150);
+}
+
+const sessions = loadSessions();
+
+function getSortedSessions() {
+  return Object.values(sessions).sort((a, b) => (b.lastActivity || 0) - (a.lastActivity || 0));
+}
+
 app.use(express.static(path.join(__dirname, 'public')));
 
-// Route dédiée pour la page admin (hors du dossier public)
 app.get('/admin', (req, res) => {
   res.sendFile(path.join(__dirname, 'admin.html'));
 });
 
-// Garde en mémoire les conversations en cours
-const sessions = {};
-
 io.on('connection', (socket) => {
-  // Quand un client entre avec son prénom et sa formule
-  socket.on('client:join', ({ sessionId, name, formula, lang }) => {
-    if (!sessionId || !name) return;
+  // Reprise d'une discussion existante côté client (sans exiger de renvoyer le prénom)
+  socket.on('client:resume', ({ sessionId } = {}) => {
+    if (!sessionId || !sessions[sessionId]) {
+      socket.emit('session:not_found');
+      return;
+    }
+
+    const session = sessions[sessionId];
+    socket.join(sessionId);
+    socket.data.sessionId = sessionId;
+    socket.data.role = 'client';
+    session.online = true;
+    session.lastActivity = Date.now();
+
+    socket.emit('session:resumed', {
+      sessionId: session.sessionId,
+      name: session.name,
+      formula: session.formula,
+      lang: session.lang,
+      messages: session.messages
+    });
+
+    io.to('admins').emit('admin:sessions_update', getSortedSessions());
+    saveSessions();
+  });
+
+  // Entrée ou reconnexion client
+  socket.on('client:join', ({ sessionId, name, formula, lang } = {}) => {
+    if (!sessionId) return;
+
+    const existing = sessions[sessionId];
+    const cleanName = typeof name === 'string' && name.trim() ? name.trim() : existing?.name;
+    if (!cleanName) return;
 
     socket.join(sessionId);
     socket.data.sessionId = sessionId;
     socket.data.role = 'client';
 
-    if (!sessions[sessionId]) {
+    const now = Date.now();
+    if (!existing) {
       sessions[sessionId] = {
         sessionId,
-        name: name.trim(),
+        name: cleanName,
         formula: formula || 'Consultation — 70 €',
         lang: lang || 'fr',
         online: true,
+        createdAt: now,
+        lastActivity: now,
         messages: []
       };
     } else {
-      sessions[sessionId].online = true;
-      if (formula) sessions[sessionId].formula = formula;
-      if (lang) sessions[sessionId].lang = lang;
+      existing.name = cleanName;
+      existing.online = true;
+      existing.lastActivity = now;
+      if (formula) existing.formula = formula;
+      if (lang) existing.lang = lang;
     }
 
     socket.emit('session:history', sessions[sessionId].messages);
-    io.to('admins').emit('admin:sessions_update', Object.values(sessions));
+    io.to('admins').emit('admin:sessions_update', getSortedSessions());
+    saveSessions();
   });
 
-  // Quand un client envoie un message
-  socket.on('client:message', ({ sessionId, text }) => {
+  // Message client
+  socket.on('client:message', ({ sessionId, text } = {}) => {
     const session = sessions[sessionId];
     if (!session || !text || !text.trim()) return;
 
+    const now = Date.now();
     const msg = {
       sender: 'client',
       author: session.name,
       text: text.trim(),
-      time: new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
+      time: new Date(now).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }),
+      timestamp: now
     };
 
     session.messages.push(msg);
+    session.lastActivity = now;
+    session.online = true;
+
     io.to(sessionId).emit('chat:message', { sessionId, msg });
     io.to('admins').emit('chat:message', { sessionId, msg });
-    io.to('admins').emit('admin:sessions_update', Object.values(sessions));
+    io.to('admins').emit('admin:sessions_update', getSortedSessions());
+    saveSessions();
   });
 
-  // Quand toi (l'admin / voyant) tentes d'ouvrir ton tableau de bord
+  // Connexion admin
   socket.on('admin:join', ({ code } = {}) => {
     if (String(code || '').trim() !== ADMIN_CODE) {
       socket.emit('admin:auth_error', 'Code incorrect.');
@@ -77,10 +158,10 @@ io.on('connection', (socket) => {
     socket.data.role = 'admin';
     socket.data.isAdmin = true;
     socket.emit('admin:auth_ok');
-    socket.emit('admin:sessions_update', Object.values(sessions));
+    socket.emit('admin:sessions_update', getSortedSessions());
   });
 
-  // Quand tu réponds à un client précis (vérification admin obligatoire)
+  // Réponse admin
   socket.on('admin:message', ({ sessionId, text } = {}) => {
     if (!socket.data.isAdmin) {
       socket.emit('admin:auth_error', 'Accès non autorisé.');
@@ -90,25 +171,45 @@ io.on('connection', (socket) => {
     const session = sessions[sessionId];
     if (!session || !text || !text.trim()) return;
 
+    const now = Date.now();
     const msg = {
       sender: 'admin',
       author: 'Voyant',
       text: text.trim(),
-      time: new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
+      time: new Date(now).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }),
+      timestamp: now
     };
 
     session.messages.push(msg);
+    session.lastActivity = now;
+
     io.to(sessionId).emit('chat:message', { sessionId, msg });
     io.to('admins').emit('chat:message', { sessionId, msg });
+    io.to('admins').emit('admin:sessions_update', getSortedSessions());
+    saveSessions();
   });
 
-  // Quand un client quitte ou perd la connexion
+  // Suppression manuelle d'une discussion côté admin (optionnel)
+  socket.on('admin:delete_session', ({ sessionId } = {}) => {
+    if (!socket.data.isAdmin) {
+      socket.emit('admin:auth_error', 'Accès non autorisé.');
+      return;
+    }
+    if (!sessionId || !sessions[sessionId]) return;
+
+    delete sessions[sessionId];
+    io.to('admins').emit('admin:sessions_update', getSortedSessions());
+    saveSessions();
+  });
+
+  // Déconnexion client
   socket.on('disconnect', () => {
     if (socket.data.role === 'client' && socket.data.sessionId) {
       const session = sessions[socket.data.sessionId];
       if (session) {
         session.online = false;
-        io.to('admins').emit('admin:sessions_update', Object.values(sessions));
+        io.to('admins').emit('admin:sessions_update', getSortedSessions());
+        saveSessions();
       }
     }
   });
