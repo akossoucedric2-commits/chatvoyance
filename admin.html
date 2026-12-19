@@ -106,6 +106,13 @@
       align-items: center;
       font-weight: 600;
       font-size: 0.92rem;
+      gap: 8px;
+    }
+    .session-time {
+      font-size: 0.72rem;
+      color: #9e94ba;
+      font-weight: 400;
+      white-space: nowrap;
     }
     .dot {
       width: 8px;
@@ -121,12 +128,26 @@
       color: #c2b6e6;
       margin-top: 4px;
     }
+    .session-preview {
+      font-size: 0.78rem;
+      color: #9e94ba;
+      margin-top: 4px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
     .chat-header {
       padding-bottom: 12px;
       border-bottom: 1px solid #302847;
       margin-bottom: 12px;
       display: flex;
       justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .header-right {
+      display: flex;
       align-items: center;
       gap: 8px;
     }
@@ -137,6 +158,17 @@
       border-radius: 999px;
       font-size: 0.78rem;
     }
+    .btn-delete {
+      background: #3a1d2d;
+      color: #ff9cb0;
+      border: 1px solid #6b2d47;
+      padding: 5px 10px;
+      border-radius: 8px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-delete:hover { background: #52243c; }
     #admin-messages {
       flex: 1;
       min-height: 320px;
@@ -157,6 +189,7 @@
       border-radius: 10px;
       font-size: 0.92rem;
       line-height: 1.4;
+      word-break: break-word;
     }
     .msg.admin {
       align-self: flex-end;
@@ -210,16 +243,19 @@
 
   <div id="admin-layout" class="layout">
     <div class="panel">
-      <h2>Clients en discussion</h2>
+      <h2>Discussions</h2>
       <div id="sessions-list">
-        <div class="empty">Aucun client connecté pour l'instant.</div>
+        <div class="empty">Aucune discussion enregistrée pour l'instant.</div>
       </div>
     </div>
 
     <div class="panel">
       <div class="chat-header">
         <strong id="active-client-name">Sélectionne un client</strong>
-        <span id="active-client-formula" class="badge">—</span>
+        <div class="header-right">
+          <span id="active-client-formula" class="badge">—</span>
+          <button type="button" id="delete-session-btn" class="btn-delete" style="display:none;">Supprimer</button>
+        </div>
       </div>
 
       <div id="admin-messages">
@@ -247,10 +283,12 @@
     const messagesEl = document.getElementById('admin-messages');
     const activeNameEl = document.getElementById('active-client-name');
     const activeFormulaEl = document.getElementById('active-client-formula');
+    const deleteSessionBtn = document.getElementById('delete-session-btn');
     const replyForm = document.getElementById('reply-form');
     const replyInput = document.getElementById('reply-input');
     const replyBtn = replyForm.querySelector('button');
 
+    let sessionsOrder = [];
     let sessionsMap = {};
     let selectedSessionId = null;
     let currentCode = sessionStorage.getItem('voyance_admin_code') || '';
@@ -298,14 +336,22 @@
     });
 
     function renderSessions() {
-      const list = Object.values(sessionsMap);
+      const list = sessionsOrder.map((id) => sessionsMap[id]).filter(Boolean);
       if (list.length === 0) {
-        sessionsListEl.innerHTML = '<div class="empty">Aucun client connecté pour l\'instant.</div>';
+        sessionsListEl.innerHTML = '<div class="empty">Aucune discussion enregistrée pour l\'instant.</div>';
         return;
       }
 
       sessionsListEl.innerHTML = '';
       list.forEach((s) => {
+        const lastMsg = Array.isArray(s.messages) && s.messages.length > 0
+          ? s.messages[s.messages.length - 1]
+          : null;
+        const previewText = lastMsg
+          ? `${lastMsg.sender === 'admin' ? 'Vous : ' : ''}${lastMsg.text}`
+          : 'Aucun message';
+        const timeText = lastMsg?.time || '';
+
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'session-item' + (s.sessionId === selectedSessionId ? ' active' : '');
@@ -313,12 +359,24 @@
         btn.innerHTML = `
           <div class="session-top">
             <span><span class="dot ${s.online ? 'on' : 'off'}"></span>${escapeHtml(s.name)}</span>
+            <span class="session-time">${escapeHtml(timeText)}</span>
           </div>
-          <div class="session-formula">${escapeHtml(s.formula)}${escapeHtml(langTag)}</div>
+          <div class="session-formula">${escapeHtml(s.formula || '')}${escapeHtml(langTag)}</div>
+          <div class="session-preview">${escapeHtml(previewText)}</div>
         `;
         btn.addEventListener('click', () => selectSession(s.sessionId));
         sessionsListEl.appendChild(btn);
       });
+    }
+
+    function resetActiveChat() {
+      selectedSessionId = null;
+      activeNameEl.textContent = 'Sélectionne un client';
+      activeFormulaEl.textContent = '—';
+      deleteSessionBtn.style.display = 'none';
+      replyInput.disabled = true;
+      replyBtn.disabled = true;
+      messagesEl.innerHTML = '<div class="empty">Clique sur un client à gauche pour voir et répondre.</div>';
     }
 
     function selectSession(sessionId) {
@@ -326,9 +384,14 @@
       const s = sessionsMap[sessionId];
       renderSessions();
 
-      if (!s) return;
+      if (!s) {
+        resetActiveChat();
+        return;
+      }
+
       activeNameEl.textContent = s.name;
-      activeFormulaEl.textContent = s.formula;
+      activeFormulaEl.textContent = s.formula || '—';
+      deleteSessionBtn.style.display = 'inline-block';
       replyInput.disabled = false;
       replyBtn.disabled = false;
 
@@ -356,26 +419,49 @@
 
     socket.on('admin:sessions_update', (sessionsArray) => {
       sessionsMap = {};
-      sessionsArray.forEach((s) => {
+      sessionsOrder = [];
+      (sessionsArray || []).forEach((s) => {
         sessionsMap[s.sessionId] = s;
+        sessionsOrder.push(s.sessionId);
       });
-      if (!selectedSessionId && sessionsArray.length > 0) {
-        selectedSessionId = sessionsArray[0].sessionId;
+
+      if (selectedSessionId && !sessionsMap[selectedSessionId]) {
+        selectedSessionId = sessionsOrder[0] || null;
+      } else if (!selectedSessionId && sessionsOrder.length > 0) {
+        selectedSessionId = sessionsOrder[0];
       }
+
       renderSessions();
       if (selectedSessionId && sessionsMap[selectedSessionId]) {
         selectSession(selectedSessionId);
+      } else {
+        resetActiveChat();
       }
     });
 
     socket.on('chat:message', ({ sessionId, msg }) => {
       if (!sessionsMap[sessionId]) {
         sessionsMap[sessionId] = { sessionId, name: msg.author, formula: '', online: true, messages: [] };
+        sessionsOrder.unshift(sessionId);
       }
-      sessionsMap[sessionId].messages.push(msg);
-      if (sessionId === selectedSessionId) {
+      const list = sessionsMap[sessionId].messages || (sessionsMap[sessionId].messages = []);
+      const alreadyExists = list.some(
+        (m) => m.timestamp && msg.timestamp && m.timestamp === msg.timestamp && m.text === msg.text && m.sender === msg.sender
+      );
+      if (!alreadyExists) {
+        list.push(msg);
+      }
+      if (sessionId === selectedSessionId && !alreadyExists) {
         appendMessageBubble(msg);
       }
+      renderSessions();
+    });
+
+    deleteSessionBtn.addEventListener('click', () => {
+      if (!selectedSessionId) return;
+      const clientName = sessionsMap[selectedSessionId]?.name || 'ce client';
+      if (!window.confirm(`Supprimer définitivement la discussion avec ${clientName} ?`)) return;
+      socket.emit('admin:delete_session', { sessionId: selectedSessionId });
     });
 
     replyForm.addEventListener('submit', (e) => {
