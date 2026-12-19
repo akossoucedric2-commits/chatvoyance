@@ -49,6 +49,27 @@
       font-size: 0.95rem;
     }
     button:hover { background: #6938f5; }
+    .btn-secondary {
+      background: #2b2440;
+      border: 1px solid #443966;
+      color: #e6ddff;
+      padding: 8px 12px;
+      font-size: 0.84rem;
+    }
+    .btn-secondary:hover { background: #382e54; }
+    .resume-box {
+      display: none;
+      background: #14111d;
+      border: 1px solid #443966;
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin-bottom: 16px;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .resume-info { font-size: 0.88rem; color: #dcd4f0; }
     #chat-box { display: none; }
     .header-chat {
       display: flex;
@@ -58,6 +79,12 @@
       border-bottom: 1px solid #322b47;
       margin-bottom: 14px;
       gap: 10px;
+      flex-wrap: wrap;
+    }
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
     }
     .badge {
       background: #2b2440;
@@ -85,6 +112,7 @@
       border-radius: 10px;
       font-size: 0.92rem;
       line-height: 1.4;
+      word-break: break-word;
     }
     .msg.client {
       align-self: flex-end;
@@ -111,6 +139,12 @@
     <div id="join-box">
       <h1 data-i18n="join_title">Espace de consultation</h1>
       <p class="sub" data-i18n="join_sub">Indique ton prénom et choisis ta formule pour démarrer la discussion.</p>
+
+      <div id="resume-box" class="resume-box">
+        <div id="resume-info" class="resume-info"></div>
+        <button type="button" id="resume-btn" class="btn-secondary" data-i18n="resume_btn">Reprendre la discussion</button>
+      </div>
+
       <form id="join-form">
         <label for="client-name" data-i18n="name_label">Ton prénom</label>
         <input id="client-name" type="text" data-i18n-placeholder="name_placeholder" placeholder="Ex. : Camille" required />
@@ -133,7 +167,10 @@
         <div>
           <strong id="display-name"></strong>
         </div>
-        <span id="display-formula" class="badge"></span>
+        <div class="header-actions">
+          <span id="display-formula" class="badge"></span>
+          <button type="button" id="new-chat-btn" class="btn-secondary" data-i18n="new_chat_btn">Nouvelle discussion</button>
+        </div>
       </div>
 
       <div id="messages"></div>
@@ -161,6 +198,9 @@
         opt_4: "Amour / relation — 200 €",
         opt_5: "Protection spirituelle — 250 €",
         start_btn: "Démarrer le chat",
+        resume_btn: "Reprendre la discussion",
+        resume_prefix: "Discussion trouvée pour",
+        new_chat_btn: "Nouvelle discussion",
         msg_placeholder: "Écris ton message...",
         send_btn: "Envoyer"
       },
@@ -177,6 +217,9 @@
         opt_4: "Love / relationship — 200 €",
         opt_5: "Spiritual protection — 250 €",
         start_btn: "Start chat",
+        resume_btn: "Resume chat",
+        resume_prefix: "Saved chat for",
+        new_chat_btn: "New chat",
         msg_placeholder: "Write your message...",
         send_btn: "Send"
       },
@@ -193,6 +236,9 @@
         opt_4: "Amor / relación — 200 €",
         opt_5: "Protección espiritual — 250 €",
         start_btn: "Iniciar chat",
+        resume_btn: "Reanudar chat",
+        resume_prefix: "Chat guardado para",
+        new_chat_btn: "Nuevo chat",
         msg_placeholder: "Escribe tu mensaje...",
         send_btn: "Enviar"
       },
@@ -209,6 +255,9 @@
         opt_4: "Amor / relacionamento — 200 €",
         opt_5: "Proteção espiritual — 250 €",
         start_btn: "Iniciar chat",
+        resume_btn: "Retomar conversa",
+        resume_prefix: "Conversa salva para",
+        new_chat_btn: "Nova conversa",
         msg_placeholder: "Escreva sua mensagem...",
         send_btn: "Enviar"
       },
@@ -225,6 +274,9 @@
         opt_4: "Amore / relazione — 200 €",
         opt_5: "Protezione spirituale — 250 €",
         start_btn: "Avvia chat",
+        resume_btn: "Riprendi chat",
+        resume_prefix: "Chat salvata per",
+        new_chat_btn: "Nuova chat",
         msg_placeholder: "Scrivi il tuo messaggio...",
         send_btn: "Invia"
       }
@@ -255,18 +307,57 @@
       }
     });
 
+    const PROFILE_KEY = 'voyance_client_profile';
+    const SESSION_KEY = 'voyance_session_id';
+
     const socket = io();
     const joinBox = document.getElementById('join-box');
     const chatBox = document.getElementById('chat-box');
+    const resumeBox = document.getElementById('resume-box');
+    const resumeInfo = document.getElementById('resume-info');
+    const resumeBtn = document.getElementById('resume-btn');
+    const newChatBtn = document.getElementById('new-chat-btn');
     const joinForm = document.getElementById('join-form');
     const msgForm = document.getElementById('msg-form');
     const msgInput = document.getElementById('msg-input');
     const messagesEl = document.getElementById('messages');
+    const nameInput = document.getElementById('client-name');
+    const formulaSelect = document.getElementById('formula');
 
-    let sessionId = localStorage.getItem('voyance_session_id');
+    function createSessionId() {
+      const id = 'sess_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
+      localStorage.setItem(SESSION_KEY, id);
+      return id;
+    }
+
+    let sessionId = localStorage.getItem(SESSION_KEY);
     if (!sessionId) {
-      sessionId = 'sess_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
-      localStorage.setItem('voyance_session_id', sessionId);
+      sessionId = createSessionId();
+    }
+
+    function loadSavedProfile() {
+      try {
+        return JSON.parse(localStorage.getItem(PROFILE_KEY) || 'null');
+      } catch {
+        return null;
+      }
+    }
+
+    function saveProfile(name, formula) {
+      localStorage.setItem(PROFILE_KEY, JSON.stringify({ name, formula }));
+    }
+
+    function getFormulaLabel(formulaValue) {
+      const match = Array.from(formulaSelect.options).find((opt) => opt.value === formulaValue);
+      return match ? match.textContent : formulaValue;
+    }
+
+    function openChatView(name, formulaValue) {
+      document.getElementById('display-name').textContent = name;
+      document.getElementById('display-formula').textContent = getFormulaLabel(formulaValue);
+      joinBox.style.display = 'none';
+      chatBox.style.display = 'block';
+      msgInput.focus();
     }
 
     function addMessage(msg) {
@@ -289,7 +380,6 @@
     }
 
     const formuleParam = params.get('formule');
-    const formulaSelect = document.getElementById('formula');
     if (formuleParam) {
       const match = Array.from(formulaSelect.options).find((opt) => opt.value === formuleParam);
       if (match) {
@@ -297,19 +387,52 @@
       }
     }
 
+    const savedProfile = loadSavedProfile();
+    if (savedProfile?.name) {
+      nameInput.value = savedProfile.name;
+      if (savedProfile.formula && !formuleParam) {
+        const match = Array.from(formulaSelect.options).find((opt) => opt.value === savedProfile.formula);
+        if (match) formulaSelect.value = savedProfile.formula;
+      }
+      resumeInfo.textContent = `${dict.resume_prefix} ${savedProfile.name}`;
+      resumeBox.style.display = 'flex';
+    }
+
+    function requestResume() {
+      socket.emit('client:resume', { sessionId });
+    }
+
+    socket.on('connect', () => {
+      if (chatBox.style.display === 'block') {
+        requestResume();
+      } else if (savedProfile?.name) {
+        requestResume();
+      }
+    });
+
+    resumeBtn.addEventListener('click', () => {
+      requestResume();
+    });
+
+    newChatBtn.addEventListener('click', () => {
+      sessionId = createSessionId();
+      localStorage.removeItem(PROFILE_KEY);
+      messagesEl.innerHTML = '';
+      resumeBox.style.display = 'none';
+      chatBox.style.display = 'none';
+      joinBox.style.display = 'block';
+      nameInput.value = '';
+      nameInput.focus();
+    });
+
     joinForm.addEventListener('submit', (e) => {
       e.preventDefault();
-      const name = document.getElementById('client-name').value.trim();
-      const formulaValue = document.getElementById('formula').value;
-      const selectedOption = formulaSelect.options[formulaSelect.selectedIndex];
-      const formulaLabel = selectedOption ? selectedOption.textContent : formulaValue;
+      const name = nameInput.value.trim();
+      const formulaValue = formulaSelect.value;
       if (!name) return;
 
-      document.getElementById('display-name').textContent = name;
-      document.getElementById('display-formula').textContent = formulaLabel;
-
-      joinBox.style.display = 'none';
-      chatBox.style.display = 'block';
+      saveProfile(name, formulaValue);
+      openChatView(name, formulaValue);
 
       socket.emit('client:join', { sessionId, name, formula: formulaValue, lang: activeLang });
     });
@@ -323,9 +446,30 @@
       msgInput.focus();
     });
 
+    socket.on('session:resumed', (data) => {
+      const name = data.name || savedProfile?.name || 'Client';
+      const formulaValue = data.formula || savedProfile?.formula || formulaSelect.value;
+      saveProfile(name, formulaValue);
+      openChatView(name, formulaValue);
+      messagesEl.innerHTML = '';
+      (data.messages || []).forEach(addMessage);
+    });
+
+    socket.on('session:not_found', () => {
+      resumeBox.style.display = 'none';
+      if (chatBox.style.display === 'block' && savedProfile?.name) {
+        socket.emit('client:join', {
+          sessionId,
+          name: savedProfile.name,
+          formula: savedProfile.formula || formulaSelect.value,
+          lang: activeLang
+        });
+      }
+    });
+
     socket.on('session:history', (history) => {
       messagesEl.innerHTML = '';
-      history.forEach(addMessage);
+      (history || []).forEach(addMessage);
     });
 
     socket.on('chat:message', ({ sessionId: incomingId, msg }) => {
