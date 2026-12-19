@@ -9,6 +9,7 @@ const server = http.createServer(app);
 const io = new Server(server);
 
 const ADMIN_CODE = process.env.ADMIN_PASSWORD || '5258';
+const VOYANTE_NAME = process.env.VOYANTE_NAME || 'Lune claire Sarah';
 
 const DATA_DIR = path.join(__dirname, 'data');
 const DATA_FILE = path.join(DATA_DIR, 'sessions.json');
@@ -174,7 +175,7 @@ io.on('connection', (socket) => {
     const now = Date.now();
     const msg = {
       sender: 'admin',
-      author: 'Voyant',
+      author: VOYANTE_NAME,
       text: text.trim(),
       time: new Date(now).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }),
       timestamp: now
