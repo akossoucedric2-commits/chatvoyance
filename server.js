@@ -21,13 +21,13 @@ function loadSessions() {
     const parsed = JSON.parse(raw);
     if (!parsed || typeof parsed !== 'object') return {};
 
-    // Au démarrage, personne n'est connecté en temps réel tant qu'un socket ne se reconnecte pas
     Object.values(parsed).forEach((s) => {
       s.online = false;
       if (!Array.isArray(s.messages)) s.messages = [];
       if (!s.lastActivity) s.lastActivity = 0;
       if (typeof s.unreadCount !== 'number') s.unreadCount = 0;
       if (typeof s.unreadPreview !== 'string') s.unreadPreview = '';
+      if (typeof s.lastReadAt !== 'number') s.lastReadAt = 0;
     });
     return parsed;
   } catch {
@@ -61,6 +61,7 @@ function clearSessionUnread(sessionId) {
   if (!session) return false;
   session.unreadCount = 0;
   session.unreadPreview = '';
+  session.lastReadAt = Date.now();
   saveSessions();
   return true;
 }
@@ -86,7 +87,7 @@ app.get('/api/unread', (req, res) => {
   });
 });
 
-// Remise à zéro quand la cliente ouvre ou lit le chat
+// Remise à zéro quand le client ouvre ou lit le chat
 app.post('/api/unread/clear', (req, res) => {
   const sessionId = String(req.body?.sessionId || '').trim();
   if (sessionId) {
@@ -102,7 +103,14 @@ app.get('/admin', (req, res) => {
 });
 
 io.on('connection', (socket) => {
-  // Reprise d'une discussion existante côté client (sans exiger de renvoyer le prénom)
+  // Acquittement de lecture explicite côté client
+  socket.on('client:read', ({ sessionId } = {}) => {
+    if (!sessionId || !sessions[sessionId]) return;
+    clearSessionUnread(sessionId);
+    io.to('admins').emit('admin:sessions_update', getSortedSessions());
+  });
+
+  // Reprise d'une discussion existante côté client
   socket.on('client:resume', ({ sessionId } = {}) => {
     if (!sessionId || !sessions[sessionId]) {
       socket.emit('session:not_found');
@@ -115,14 +123,14 @@ io.on('connection', (socket) => {
     socket.data.role = 'client';
     session.online = true;
     session.lastActivity = Date.now();
-    session.unreadCount = 0;
-    session.unreadPreview = '';
 
     socket.emit('session:resumed', {
       sessionId: session.sessionId,
       name: session.name,
       formula: session.formula,
       lang: session.lang,
+      unreadCount: session.unreadCount || 0,
+      unreadPreview: session.unreadPreview || '',
       messages: session.messages
     });
 
@@ -154,14 +162,13 @@ io.on('connection', (socket) => {
         lastActivity: now,
         unreadCount: 0,
         unreadPreview: '',
+        lastReadAt: now,
         messages: []
       };
     } else {
       existing.name = cleanName;
       existing.online = true;
       existing.lastActivity = now;
-      existing.unreadCount = 0;
-      existing.unreadPreview = '';
       if (formula) existing.formula = formula;
       if (lang) existing.lang = lang;
     }
@@ -209,8 +216,8 @@ io.on('connection', (socket) => {
     socket.emit('admin:sessions_update', getSortedSessions());
   });
 
-  // Réponse admin
-  socket.on('admin:message', ({ sessionId, text } = {}) => {
+  // Réponse admin : notifie toujours index.html (en ligne ou hors ligne) tant que non lu
+  socket.on('admin:message', ({ sessionId, text, alreadyRepliedLive } = {}) => {
     if (!socket.data.isAdmin) {
       socket.emit('admin:auth_error', 'Accès non autorisé.');
       return;
@@ -231,14 +238,7 @@ io.on('connection', (socket) => {
     session.messages.push(msg);
     session.lastActivity = now;
 
-    // Si aucun socket client n'est actuellement connecté sur cette session, on garde le compteur non lu
-    const roomSockets = io.sockets.adapter.rooms.get(sessionId);
-    const hasOnlineClientSocket = Array.from(roomSockets || []).some((socketId) => {
-      const s = io.sockets.sockets.get(socketId);
-      return s && s.data?.role === 'client';
-    });
-
-    if (!hasOnlineClientSocket || !session.online) {
+    if (!alreadyRepliedLive) {
       session.unreadCount = (session.unreadCount || 0) + 1;
       session.unreadPreview = msg.text.slice(0, 110);
     }
@@ -249,7 +249,7 @@ io.on('connection', (socket) => {
     saveSessions();
   });
 
-  // Suppression manuelle d'une discussion côté admin (optionnel)
+  // Suppression manuelle d'une discussion côté admin
   socket.on('admin:delete_session', ({ sessionId } = {}) => {
     if (!socket.data.isAdmin) {
       socket.emit('admin:auth_error', 'Accès non autorisé.');
