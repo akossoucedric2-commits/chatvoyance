@@ -65,8 +65,12 @@ function clearSessionUnread(sessionId) {
   return true;
 }
 
+const PUBLIQUE_DIR = path.join(__dirname, 'publique');
+const PUBLIC_DIR = path.join(__dirname, 'public');
+const STATIC_DIR = fs.existsSync(PUBLIQUE_DIR) ? PUBLIQUE_DIR : PUBLIC_DIR;
+
 app.use(express.json());
-app.use(express.static(path.join(__dirname, 'public')));
+app.use(express.static(STATIC_DIR));
 
 // Vérification des messages non lus pour le bandeau de index.html
 app.get('/api/unread', (req, res) => {
@@ -92,7 +96,9 @@ app.post('/api/unread/clear', (req, res) => {
 });
 
 app.get('/admin', (req, res) => {
-  res.sendFile(path.join(__dirname, 'admin.html'));
+  const adminInStatic = path.join(STATIC_DIR, 'admin.html');
+  const adminInRoot = path.join(__dirname, 'admin.html');
+  res.sendFile(fs.existsSync(adminInRoot) ? adminInRoot : adminInStatic);
 });
 
 io.on('connection', (socket) => {
@@ -271,5 +277,5 @@ io.on('connection', (socket) => {
 
 const PORT = process.env.PORT || 3000;
 server.listen(PORT, () => {
-  console.log(`Serveur lancé sur http://localhost:${PORT}`);
+  console.log(`Serveur lancé sur http://localhost:${PORT} (static: ${STATIC_DIR})`);
 });
