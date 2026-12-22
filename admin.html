@@ -10,9 +10,11 @@
       margin: 0;
       background: #100e17;
       color: #f3effa;
-      min-height: 100vh;
-      padding: 16px;
+      height: 100vh;
+      overflow: hidden;
     }
+
+    /* Connexion */
     .auth-box {
       max-width: 380px;
       margin: 80px auto;
@@ -21,15 +23,8 @@
       border-radius: 14px;
       padding: 24px;
     }
-    .auth-box h1 {
-      margin: 0 0 8px;
-      font-size: 1.25rem;
-    }
-    .auth-box p {
-      margin: 0 0 16px;
-      color: #b7aed0;
-      font-size: 0.9rem;
-    }
+    .auth-box h1 { margin: 0 0 8px; font-size: 1.25rem; }
+    .auth-box p { margin: 0 0 16px; color: #b7aed0; font-size: 0.9rem; }
     .auth-box input {
       width: 100%;
       padding: 11px 12px;
@@ -58,44 +53,73 @@
       margin-top: 10px;
       min-height: 18px;
     }
+
+    /* Layout WhatsApp */
     .layout {
       display: none;
-      max-width: 960px;
+      max-width: 1120px;
       margin: 0 auto;
-      grid-template-columns: 290px 1fr;
-      gap: 16px;
-      min-height: 85vh;
+      height: 100vh;
+      grid-template-columns: 330px 1fr;
+      gap: 14px;
+      padding: 14px;
     }
-    .layout.authenticated {
-      display: grid;
-    }
-    @media (max-width: 720px) {
-      .layout.authenticated { grid-template-columns: 1fr; }
-    }
+    .layout.authenticated { display: grid; }
+
     .panel {
       background: #1b1726;
       border: 1px solid #302847;
       border-radius: 14px;
-      padding: 16px;
       display: flex;
       flex-direction: column;
+      min-height: 0;
+      overflow: hidden;
     }
-    h2 { margin: 0 0 12px; font-size: 1.05rem; }
+
+    .sidebar-head {
+      padding: 14px 16px;
+      border-bottom: 1px solid #302847;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .sidebar-head h2 { margin: 0; font-size: 1.05rem; }
+    .sidebar-count { font-size: 0.8rem; color: #b7aed0; }
+
+    .search-wrap {
+      padding: 10px 12px;
+      border-bottom: 1px solid #261f38;
+    }
+    .search-wrap input {
+      width: 100%;
+      padding: 9px 12px;
+      border-radius: 8px;
+      border: 1px solid #352b50;
+      background: #13101c;
+      color: #fff;
+      font-size: 0.88rem;
+    }
+
     #sessions-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 8px;
       display: flex;
       flex-direction: column;
-      gap: 8px;
-      overflow-y: auto;
+      gap: 6px;
     }
     .session-item {
-      padding: 10px 12px;
+      padding: 11px 12px;
       border-radius: 10px;
       background: #13101c;
       border: 1px solid #29223d;
       cursor: pointer;
       text-align: left;
       color: #f3effa;
+      width: 100%;
     }
+    .session-item:hover { background: #1d182b; }
     .session-item.active {
       border-color: #7c4dff;
       background: #271f3d;
@@ -124,27 +148,58 @@
     .dot.on { background: #38d996; }
     .dot.off { background: #766e8d; }
     .session-formula {
-      font-size: 0.78rem;
+      font-size: 0.76rem;
       color: #c2b6e6;
-      margin-top: 4px;
+      margin-top: 3px;
+    }
+    .session-bottom {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 5px;
     }
     .session-preview {
-      font-size: 0.78rem;
+      font-size: 0.8rem;
       color: #9e94ba;
-      margin-top: 4px;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
     }
+    .unread-pill {
+      background: #7c4dff;
+      color: #fff;
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      flex-shrink: 0;
+    }
+
     .chat-header {
-      padding-bottom: 12px;
+      padding: 12px 16px;
       border-bottom: 1px solid #302847;
-      margin-bottom: 12px;
       display: flex;
       justify-content: space-between;
       align-items: center;
       gap: 8px;
       flex-wrap: wrap;
+    }
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .back-btn {
+      display: none;
+      background: #2b2440;
+      color: #e6ddff;
+      border: 1px solid #443966;
+      padding: 6px 10px;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
     }
     .header-right {
       display: flex;
@@ -169,22 +224,18 @@
       cursor: pointer;
     }
     .btn-delete:hover { background: #52243c; }
+
     #admin-messages {
       flex: 1;
-      min-height: 320px;
-      max-height: 55vh;
       overflow-y: auto;
       display: flex;
       flex-direction: column;
       gap: 10px;
-      padding: 10px;
+      padding: 14px;
       background: #13101c;
-      border-radius: 10px;
-      border: 1px solid #29223d;
-      margin-bottom: 12px;
     }
     .msg {
-      max-width: 80%;
+      max-width: 78%;
       padding: 10px 12px;
       border-radius: 10px;
       font-size: 0.92rem;
@@ -207,7 +258,14 @@
       margin-top: 4px;
       text-align: right;
     }
-    #reply-form { display: flex; gap: 8px; }
+
+    #reply-form {
+      display: flex;
+      gap: 8px;
+      padding: 12px 14px;
+      border-top: 1px solid #302847;
+      background: #1b1726;
+    }
     #reply-input {
       flex: 1;
       padding: 11px 12px;
@@ -227,7 +285,18 @@
       cursor: pointer;
     }
     button.send-btn:hover { background: #6938f5; }
-    .empty { color: #8c82a8; font-size: 0.9rem; margin: auto; text-align: center; }
+    .empty { color: #8c82a8; font-size: 0.9rem; margin: auto; text-align: center; padding: 16px; }
+
+    /* Mobile : liste OU conversation, façon WhatsApp */
+    @media (max-width: 768px) {
+      .layout.authenticated {
+        grid-template-columns: 1fr;
+        padding: 8px;
+      }
+      body.in-chat .sidebar-panel { display: none; }
+      body:not(.in-chat) .chat-panel { display: none; }
+      .back-btn { display: inline-block; }
+    }
   </style>
 </head>
 <body>
@@ -242,16 +311,25 @@
   </div>
 
   <div id="admin-layout" class="layout">
-    <div class="panel">
-      <h2>Discussions</h2>
+    <aside class="panel sidebar-panel">
+      <div class="sidebar-head">
+        <h2>Discussions</h2>
+        <span id="sessions-count" class="sidebar-count">0</span>
+      </div>
+      <div class="search-wrap">
+        <input id="search-input" type="text" placeholder="Rechercher un prénom ou une formule..." />
+      </div>
       <div id="sessions-list">
         <div class="empty">Aucune discussion enregistrée pour l'instant.</div>
       </div>
-    </div>
+    </aside>
 
-    <div class="panel">
+    <main class="panel chat-panel">
       <div class="chat-header">
-        <strong id="active-client-name">Sélectionne un client</strong>
+        <div class="header-left">
+          <button type="button" id="back-btn" class="back-btn">← Retour</button>
+          <strong id="active-client-name">Sélectionne un client</strong>
+        </div>
         <div class="header-right">
           <span id="active-client-formula" class="badge">—</span>
           <button type="button" id="delete-session-btn" class="btn-delete" style="display:none;">Supprimer</button>
@@ -266,7 +344,7 @@
         <input id="reply-input" type="text" placeholder="Écris ta réponse..." autocomplete="off" disabled />
         <button class="send-btn" type="submit" disabled>Répondre</button>
       </form>
-    </div>
+    </main>
   </div>
 
   <script src="/socket.io/socket.io.js"></script>
@@ -280,6 +358,9 @@
     const adminLayout = document.getElementById('admin-layout');
 
     const sessionsListEl = document.getElementById('sessions-list');
+    const sessionsCountEl = document.getElementById('sessions-count');
+    const searchInput = document.getElementById('search-input');
+    const backBtn = document.getElementById('back-btn');
     const messagesEl = document.getElementById('admin-messages');
     const activeNameEl = document.getElementById('active-client-name');
     const activeFormulaEl = document.getElementById('active-client-formula');
@@ -292,6 +373,7 @@
     let sessionsMap = {};
     let selectedSessionId = null;
     let currentCode = sessionStorage.getItem('voyance_admin_code') || '';
+    const adminUnread = new Map();
 
     function escapeHtml(str) {
       return String(str)
@@ -331,12 +413,24 @@
       sessionStorage.removeItem('voyance_admin_code');
       authBox.style.display = 'block';
       adminLayout.classList.remove('authenticated');
+      document.body.classList.remove('in-chat');
       authError.textContent = message || 'Code incorrect.';
       codeInput.focus();
     });
 
     function renderSessions() {
-      const list = sessionsOrder.map((id) => sessionsMap[id]).filter(Boolean);
+      const q = searchInput.value.trim().toLowerCase();
+      const list = sessionsOrder
+        .map((id) => sessionsMap[id])
+        .filter((s) => {
+          if (!s) return false;
+          if (!q) return true;
+          return (s.name || '').toLowerCase().includes(q)
+            || (s.formula || '').toLowerCase().includes(q);
+        });
+
+      sessionsCountEl.textContent = String(list.length);
+
       if (list.length === 0) {
         sessionsListEl.innerHTML = '<div class="empty">Aucune discussion enregistrée pour l\'instant.</div>';
         return;
@@ -351,6 +445,7 @@
           ? `${lastMsg.sender === 'admin' ? 'Vous : ' : ''}${lastMsg.text}`
           : 'Aucun message';
         const timeText = lastMsg?.time || '';
+        const unread = s.sessionId === selectedSessionId ? 0 : (adminUnread.get(s.sessionId) || 0);
 
         const btn = document.createElement('button');
         btn.type = 'button';
@@ -362,15 +457,19 @@
             <span class="session-time">${escapeHtml(timeText)}</span>
           </div>
           <div class="session-formula">${escapeHtml(s.formula || '')}${escapeHtml(langTag)}</div>
-          <div class="session-preview">${escapeHtml(previewText)}</div>
+          <div class="session-bottom">
+            <span class="session-preview">${escapeHtml(previewText)}</span>
+            ${unread > 0 ? `<span class="unread-pill">${unread}</span>` : ''}
+          </div>
         `;
-        btn.addEventListener('click', () => selectSession(s.sessionId));
+        btn.addEventListener('click', () => selectSession(s.sessionId, true));
         sessionsListEl.appendChild(btn);
       });
     }
 
     function resetActiveChat() {
       selectedSessionId = null;
+      document.body.classList.remove('in-chat');
       activeNameEl.textContent = 'Sélectionne un client';
       activeFormulaEl.textContent = '—';
       deleteSessionBtn.style.display = 'none';
@@ -379,8 +478,9 @@
       messagesEl.innerHTML = '<div class="empty">Clique sur un client à gauche pour voir et répondre.</div>';
     }
 
-    function selectSession(sessionId) {
+    function selectSession(sessionId, openMobileView = false) {
       selectedSessionId = sessionId;
+      adminUnread.set(sessionId, 0);
       const s = sessionsMap[sessionId];
       renderSessions();
 
@@ -389,8 +489,12 @@
         return;
       }
 
+      if (openMobileView) {
+        document.body.classList.add('in-chat');
+      }
+
       activeNameEl.textContent = s.name;
-      activeFormulaEl.textContent = s.formula || '—';
+      activeFormulaEl.textContent = `${s.formula || '—'} · ${s.online ? 'En ligne' : 'Hors ligne'}`;
       deleteSessionBtn.style.display = 'inline-block';
       replyInput.disabled = false;
       replyBtn.disabled = false;
@@ -401,6 +505,7 @@
         return;
       }
       s.messages.forEach(appendMessageBubble);
+      if (openMobileView) replyInput.focus();
     }
 
     function appendMessageBubble(msg) {
@@ -417,6 +522,12 @@
       messagesEl.scrollTop = messagesEl.scrollHeight;
     }
 
+    backBtn.addEventListener('click', () => {
+      document.body.classList.remove('in-chat');
+    });
+
+    searchInput.addEventListener('input', renderSessions);
+
     socket.on('admin:sessions_update', (sessionsArray) => {
       sessionsMap = {};
       sessionsOrder = [];
@@ -427,13 +538,11 @@
 
       if (selectedSessionId && !sessionsMap[selectedSessionId]) {
         selectedSessionId = sessionsOrder[0] || null;
-      } else if (!selectedSessionId && sessionsOrder.length > 0) {
-        selectedSessionId = sessionsOrder[0];
       }
 
       renderSessions();
       if (selectedSessionId && sessionsMap[selectedSessionId]) {
-        selectSession(selectedSessionId);
+        selectSession(selectedSessionId, false);
       } else {
         resetActiveChat();
       }
@@ -451,8 +560,10 @@
       if (!alreadyExists) {
         list.push(msg);
       }
-      if (sessionId === selectedSessionId && !alreadyExists) {
-        appendMessageBubble(msg);
+      if (sessionId === selectedSessionId) {
+        if (!alreadyExists) appendMessageBubble(msg);
+      } else if (msg.sender === 'client') {
+        adminUnread.set(sessionId, (adminUnread.get(sessionId) || 0) + 1);
       }
       renderSessions();
     });
