@@ -48,6 +48,45 @@
       border-color: #7c4dff;
       color: #fff;
     }
+    #reply-banner {
+      display: none;
+      margin-bottom: 20px;
+      padding: 14px 18px;
+      border-radius: 14px;
+      background: #2a1f47;
+      border: 1px solid #8c66ff;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    #reply-banner-sub {
+      font-size: 0.9rem;
+      color: #dcd4f0;
+    }
+    .reply-banner-actions {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    #reply-banner-link {
+      text-decoration: none;
+      background: #7c4dff;
+      color: #fff;
+      padding: 9px 14px;
+      border-radius: 9px;
+      font-weight: 600;
+      font-size: 0.9rem;
+    }
+    #reply-banner-link:hover { background: #6938f5; }
+    #reply-banner-close {
+      background: transparent;
+      color: #dcd4f0;
+      border: 1px solid #52427d;
+      padding: 8px 11px;
+      border-radius: 9px;
+      cursor: pointer;
+    }
     .hero-card {
       width: 100%;
       max-width: 680px;
@@ -150,6 +189,7 @@
       border: 1px solid #302847;
       border-radius: 14px;
       padding: 22px 24px;
+      margin-bottom: 24px;
     }
     .steps ol {
       margin: 0;
@@ -163,6 +203,43 @@
       text-decoration: none;
       cursor: inherit;
     }
+    .contact-box {
+      background: #1b1726;
+      border: 1px solid #302847;
+      border-radius: 14px;
+      padding: 22px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .contact-box p {
+      margin: 4px 0 0;
+      color: #b7aed0;
+      font-size: 0.92rem;
+    }
+    .contact-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .contact-btn {
+      text-decoration: none;
+      padding: 10px 16px;
+      border-radius: 10px;
+      font-size: 0.92rem;
+      font-weight: 600;
+      color: #fff;
+      background: #2b2440;
+      border: 1px solid #443966;
+    }
+    .contact-btn:hover { background: #382e54; }
+    .contact-btn.whatsapp {
+      background: #1f7a4c;
+      border-color: #299b62;
+    }
+    .contact-btn.whatsapp:hover { background: #258d58; }
   </style>
 </head>
 <body>
@@ -174,6 +251,17 @@
       <button type="button" class="lang-btn" data-lang="es">ES</button>
       <button type="button" class="lang-btn" data-lang="pt">PT</button>
       <button type="button" class="lang-btn" data-lang="it">IT</button>
+    </div>
+
+    <div id="reply-banner" role="status" aria-live="polite">
+      <div>
+        <strong id="reply-banner-title">Nouvelle réponse disponible</strong>
+        <div id="reply-banner-sub">L'admin vous a répondu dans le chat.</div>
+      </div>
+      <div class="reply-banner-actions">
+        <a id="reply-banner-link" data-chat-link href="/client.html">Lire le message</a>
+        <button type="button" id="reply-banner-close" aria-label="Fermer">✕</button>
+      </div>
     </div>
 
     <div class="hero-card">
@@ -257,6 +345,17 @@
         <li><a class="secret-admin-link" href="/admin" data-i18n="step_3">Envoyez votre premier message pour démarrer l'échange en direct.</a></li>
       </ol>
     </section>
+
+    <section class="contact-box" aria-label="Contact direct">
+      <div>
+        <h2 style="margin: 0;" data-i18n="contact_heading">Contact direct</h2>
+        <p data-i18n="contact_desc">Besoin d'une précision avant votre consultation ? +39 350 576 4691</p>
+      </div>
+      <div class="contact-actions">
+        <a class="contact-btn" href="tel:+393505764691" data-i18n="call_btn">Appeler : +39 350 576 4691</a>
+        <a class="contact-btn whatsapp" href="https://wa.me/393505764691" target="_blank" rel="noopener noreferrer" data-i18n="whatsapp_btn">WhatsApp</a>
+      </div>
+    </section>
   </main>
 
   <script>
@@ -283,7 +382,14 @@
         steps_heading: "Comment ça se passe ?",
         step_1: "Cliquez sur le bouton d'accès au chat ou choisissez une formule.",
         step_2: "Indiquez votre prénom et sélectionnez votre formule dans l'espace de consultation.",
-        step_3: "Envoyez votre premier message pour démarrer l'échange en direct."
+        step_3: "Envoyez votre premier message pour démarrer l'échange en direct.",
+        contact_heading: "Contact direct",
+        contact_desc: "Besoin d'une précision avant votre consultation ? +39 350 576 4691",
+        call_btn: "Appeler : +39 350 576 4691",
+        whatsapp_btn: "WhatsApp",
+        notif_title: "Nouvelle réponse disponible",
+        notif_sub: "L'admin vous a répondu dans le chat.",
+        notif_cta: "Lire le message"
       },
       en: {
         page_title: "Divination & Guidance — Live Consultations",
@@ -307,7 +413,14 @@
         steps_heading: "How it works",
         step_1: "Click the chat button or select an option.",
         step_2: "Enter your first name and confirm your option in the consultation space.",
-        step_3: "Send your first message to start chatting live."
+        step_3: "Send your first message to start chatting live.",
+        contact_heading: "Direct contact",
+        contact_desc: "Need details before your session? +39 350 576 4691",
+        call_btn: "Call: +39 350 576 4691",
+        whatsapp_btn: "WhatsApp",
+        notif_title: "New reply available",
+        notif_sub: "Admin replied to you in the chat.",
+        notif_cta: "Read message"
       },
       es: {
         page_title: "Videncia y Guía — Consultas en directo",
@@ -331,7 +444,14 @@
         steps_heading: "¿Cómo funciona?",
         step_1: "Haz clic en el botón de chat o elige una opción.",
         step_2: "Indica tu nombre y selecciona tu opción en el espacio de consulta.",
-        step_3: "Envía tu primer mensaje para iniciar la conversación en directo."
+        step_3: "Envía tu primer mensaje para iniciar la conversación en directo.",
+        contact_heading: "Contacto directo",
+        contact_desc: "¿Necesitas aclarar algo antes de tu consulta? +39 350 576 4691",
+        call_btn: "Llamar: +39 350 576 4691",
+        whatsapp_btn: "WhatsApp",
+        notif_title: "Nueva respuesta disponible",
+        notif_sub: "El admin te respondió en el chat.",
+        notif_cta: "Leer mensaje"
       },
       pt: {
         page_title: "Vidência e Orientação — Consultas ao vivo",
@@ -355,7 +475,14 @@
         steps_heading: "Como funciona",
         step_1: "Clique no botão de chat ou escolha uma opção.",
         step_2: "Digite o seu nome e confirme a opção no espaço de consulta.",
-        step_3: "Envie a sua primeira mensagem para iniciar a conversa ao vivo."
+        step_3: "Envie a sua primeira mensagem para iniciar a conversa ao vivo.",
+        contact_heading: "Contato direto",
+        contact_desc: "Precisa de algum detalhe antes da consulta? +39 350 576 4691",
+        call_btn: "Ligar: +39 350 576 4691",
+        whatsapp_btn: "WhatsApp",
+        notif_title: "Nova resposta disponível",
+        notif_sub: "O admin respondeu no chat.",
+        notif_cta: "Ler mensagem"
       },
       it: {
         page_title: "Cartomanzia e Guida — Consulenze in diretta",
@@ -373,66 +500,9 @@
         offer_3_desc: "Analisi su opportunità professionali, progetti e scelte economiche.",
         offer_4_title: "Amore / relazione",
         offer_4_desc: "Chiarezza sui legami affettivi, sulla vita sentimentale e sulle decisioni.",
-        offer_5_title: "Protezione espirituale",
+        offer_5_title: "Protezione spirituale",
         offer_5_desc: "Percorso approfondito per ritrovare serenità ed equilibrio.",
         choose_btn: "Scegli questa opzione",
         steps_heading: "Come funziona",
         step_1: "Clicca sul pulsante della chat o scegli un'opzione.",
-        step_2: "Inserisci il tuo nome e conferma l'opzione nell'area di consulenza.",
-        step_3: "Invia il primo messaggio per iniziare la conversazione in diretta."
-      }
-    };
-
-    const SUPPORTED_LANGS = Object.keys(TRANSLATIONS);
-
-    function detectInitialLang() {
-      const saved = localStorage.getItem("voyance_lang");
-      if (saved && SUPPORTED_LANGS.includes(saved)) return saved;
-
-      const browserLang = (navigator.language || "fr").slice(0, 2).toLowerCase();
-      return SUPPORTED_LANGS.includes(browserLang) ? browserLang : "fr";
-    }
-
-    function updateChatLinks(lang) {
-      document.querySelectorAll("[data-chat-link]").forEach((link) => {
-        const formula = link.getAttribute("data-formula");
-        const url = new URL("/client.html", window.location.origin);
-        if (formula) url.searchParams.set("formule", formula);
-        url.searchParams.set("lang", lang);
-        link.setAttribute("href", url.pathname + url.search);
-      });
-    }
-
-    function applyLang(lang) {
-      const dict = TRANSLATIONS[lang] || TRANSLATIONS.fr;
-      document.documentElement.lang = lang;
-      localStorage.setItem("voyance_lang", lang);
-
-      document.querySelectorAll("[data-i18n]").forEach((el) => {
-        const key = el.getAttribute("data-i18n");
-        if (dict[key]) {
-          if (el.tagName === "TITLE") {
-            document.title = dict[key];
-          } else {
-            el.textContent = dict[key];
-          }
-        }
-      });
-
-      document.querySelectorAll(".lang-btn").forEach((btn) => {
-        btn.classList.toggle("active", btn.getAttribute("data-lang") === lang);
-      });
-
-      updateChatLinks(lang);
-    }
-
-    document.querySelectorAll(".lang-btn").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        applyLang(btn.getAttribute("data-lang"));
-      });
-    });
-
-    applyLang(detectInitialLang());
-  </script>
-</body>
-</html>
+        step_2: "Inseri
