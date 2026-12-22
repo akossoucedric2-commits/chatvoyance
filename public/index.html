@@ -40,9 +40,7 @@
       font-weight: 600;
       cursor: pointer;
     }
-    .lang-btn:hover {
-      background: #272038;
-    }
+    .lang-btn:hover { background: #272038; }
     .lang-btn.active {
       background: #7c4dff;
       border-color: #7c4dff;
@@ -285,9 +283,7 @@
             <h3 class="offer-title" data-i18n="offer_1_title">Consultation</h3>
             <p class="offer-desc" data-i18n="offer_1_desc">Un premier échange ciblé pour faire le point sur une question précise.</p>
           </div>
-          <div>
-            <div class="price">70 €</div>
-          </div>
+          <div><div class="price">70 €</div></div>
           <a class="offer-link" data-chat-link data-formula="Consultation — 70 €" href="/client.html?formule=Consultation%20%E2%80%94%2070%20%E2%82%AC" data-i18n="choose_btn">Choisir cette formule</a>
         </article>
 
@@ -296,9 +292,7 @@
             <h3 class="offer-title" data-i18n="offer_2_title">Guidance générale</h3>
             <p class="offer-desc" data-i18n="offer_2_desc">Une lecture d'ensemble de votre période actuelle et des tendances à venir.</p>
           </div>
-          <div>
-            <div class="price">100 €</div>
-          </div>
+          <div><div class="price">100 €</div></div>
           <a class="offer-link" data-chat-link data-formula="Guidance générale — 100 €" href="/client.html?formule=Guidance%20g%C3%A9n%C3%A9rale%20%E2%80%94%20100%20%E2%82%AC" data-i18n="choose_btn">Choisir cette formule</a>
         </article>
 
@@ -307,9 +301,7 @@
             <h3 class="offer-title" data-i18n="offer_3_title">Travail / finance</h3>
             <p class="offer-desc" data-i18n="offer_3_desc">Analyse des opportunités professionnelles, projets et décisions financières.</p>
           </div>
-          <div>
-            <div class="price">150 €</div>
-          </div>
+          <div><div class="price">150 €</div></div>
           <a class="offer-link" data-chat-link data-formula="Travail / finance — 150 €" href="/client.html?formule=Travail%20%2F%20finance%20%E2%80%94%20150%20%E2%82%AC" data-i18n="choose_btn">Choisir cette formule</a>
         </article>
 
@@ -318,9 +310,7 @@
             <h3 class="offer-title" data-i18n="offer_4_title">Amour / relation</h3>
             <p class="offer-desc" data-i18n="offer_4_desc">Clarté sur vos liens affectifs, votre situation sentimentale et vos choix.</p>
           </div>
-          <div>
-            <div class="price">200 €</div>
-          </div>
+          <div><div class="price">200 €</div></div>
           <a class="offer-link" data-chat-link data-formula="Amour / relation — 200 €" href="/client.html?formule=Amour%20%2F%20relation%20%E2%80%94%20200%20%E2%82%AC" data-i18n="choose_btn">Choisir cette formule</a>
         </article>
 
@@ -329,9 +319,7 @@
             <h3 class="offer-title" data-i18n="offer_5_title">Protection spirituelle</h3>
             <p class="offer-desc" data-i18n="offer_5_desc">Accompagnement approfondi pour retrouver apaisement et ancrage.</p>
           </div>
-          <div>
-            <div class="price">250 €</div>
-          </div>
+          <div><div class="price">250 €</div></div>
           <a class="offer-link" data-chat-link data-formula="Protection spirituelle — 250 €" href="/client.html?formule=Protection%20spirituelle%20%E2%80%94%20250%20%E2%82%AC" data-i18n="choose_btn">Choisir cette formule</a>
         </article>
       </div>
@@ -357,7 +345,6 @@
       </div>
     </section>
   </main>
-
   <script>
     const TRANSLATIONS = {
       fr: {
@@ -505,4 +492,119 @@
         choose_btn: "Scegli questa opzione",
         steps_heading: "Come funziona",
         step_1: "Clicca sul pulsante della chat o scegli un'opzione.",
-        step_2: "Inseri
+        step_2: "Inserisci il tuo nome e conferma l'opzione nell'area di consulenza.",
+        step_3: "Invia il tuo primo messaggio per avviare la chat in diretta.",
+        contact_heading: "Contatto diretto",
+        contact_desc: "Hai bisogno di un dettaglio prima della consulenza? +39 350 576 4691",
+        call_btn: "Chiama: +39 350 576 4691",
+        whatsapp_btn: "WhatsApp",
+        notif_title: "Nuova risposta disponibile",
+        notif_sub: "L'admin ti ha risposto in chat.",
+        notif_cta: "Leggi messaggio"
+      }
+    };
+    const SESSION_KEY = 'voyance_session_id';
+    const UNREAD_COUNT_KEY = 'voyance_unread_count';
+    const UNREAD_PREVIEW_KEY = 'voyance_unread_preview';
+
+    const params = new URLSearchParams(window.location.search);
+    const urlLang = (params.get('lang') || '').toLowerCase();
+    const savedLang = (localStorage.getItem('voyance_lang') || '').toLowerCase();
+    const activeLang = TRANSLATIONS[urlLang] ? urlLang : (TRANSLATIONS[savedLang] ? savedLang : 'fr');
+    localStorage.setItem('voyance_lang', activeLang);
+    document.documentElement.lang = activeLang;
+
+    function applyLang(lang) {
+      const dict = TRANSLATIONS[lang] || TRANSLATIONS.fr;
+      document.querySelectorAll('[data-i18n]').forEach((el) => {
+        const key = el.getAttribute('data-i18n');
+        if (dict[key]) {
+          if (el.tagName === 'TITLE') document.title = dict[key];
+          else el.textContent = dict[key];
+        }
+      });
+      document.querySelectorAll('.lang-btn').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.lang === lang);
+      });
+      document.querySelectorAll('[data-chat-link]').forEach((link) => {
+        const base = link.getAttribute('href').split('?')[0];
+        const formula = link.dataset.formula;
+        const q = new URLSearchParams({ lang });
+        if (formula) q.set('formule', formula);
+        link.href = `${base}?${q.toString()}`;
+      });
+      document.getElementById('reply-banner-title').textContent = dict.notif_title;
+      document.getElementById('reply-banner-link').textContent = dict.notif_cta;
+    }
+
+    document.querySelectorAll('.lang-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        localStorage.setItem('voyance_lang', btn.dataset.lang);
+        applyLang(btn.dataset.lang);
+        checkUnread();
+      });
+    });
+
+    const bannerEl = document.getElementById('reply-banner');
+    const bannerSubEl = document.getElementById('reply-banner-sub');
+    const bannerLinkEl = document.getElementById('reply-banner-link');
+    const bannerCloseEl = document.getElementById('reply-banner-close');
+
+    function renderBanner(count, preview) {
+      const dict = TRANSLATIONS[activeLang] || TRANSLATIONS.fr;
+      if (!count || count <= 0) {
+        bannerEl.style.display = 'none';
+        return;
+      }
+      bannerSubEl.textContent = preview ? `${preview} (${count})` : `${dict.notif_sub} (${count})`;
+      bannerLinkEl.href = `/client.html?lang=${encodeURIComponent(activeLang)}`;
+      bannerEl.style.display = 'flex';
+    }
+
+    async function checkUnread() {
+      const sid = localStorage.getItem(SESSION_KEY);
+      if (!sid) {
+        bannerEl.style.display = 'none';
+        return;
+      }
+      try {
+        const res = await fetch(`/api/unread?sessionId=${encodeURIComponent(sid)}`, { cache: 'no-store' });
+        if (!res.ok) return;
+        const data = await res.json();
+        const count = Number(data.count || 0);
+        const preview = String(data.preview || '');
+        localStorage.setItem(UNREAD_COUNT_KEY, String(count));
+        localStorage.setItem(UNREAD_PREVIEW_KEY, preview);
+        renderBanner(count, preview);
+      } catch (_) {
+        const localCount = Number(localStorage.getItem(UNREAD_COUNT_KEY) || '0');
+        const localPreview = localStorage.getItem(UNREAD_PREVIEW_KEY) || '';
+        renderBanner(localCount, localPreview);
+      }
+    }
+
+    bannerCloseEl.addEventListener('click', () => {
+      bannerEl.style.display = 'none';
+      const sid = localStorage.getItem(SESSION_KEY);
+      if (sid) {
+        fetch('/api/unread/clear', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ sessionId: sid })
+        }).catch(() => {});
+      }
+      localStorage.setItem(UNREAD_COUNT_KEY, '0');
+      localStorage.setItem(UNREAD_PREVIEW_KEY, '');
+    });
+
+    applyLang(activeLang);
+    checkUnread();
+    window.addEventListener('focus', checkUnread);
+    window.addEventListener('pageshow', checkUnread);
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) checkUnread();
+    });
+    setInterval(checkUnread, 6000);
+  </script>
+</body>
+</html>
