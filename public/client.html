@@ -221,4 +221,373 @@
         start_btn: "Start chat",
         resume_btn: "Resume chat",
         resume_prefix: "Saved chat for",
-        new_chat_btn
+        new_chat_btn: "New chat",
+        msg_placeholder: "Write your message...",
+        send_btn: "Send",
+        new_reply_title: "New reply",
+        new_reply_body: "Your advisor replied to you."
+      },
+      es: {
+        page_title: "Consulta de videncia — Chat",
+        join_title: "Espacio de consulta",
+        join_sub: "Indica tu nombre y elige tu opción para iniciar el chat.",
+        name_label: "Tu nombre",
+        name_placeholder: "Ej.: Camille",
+        formula_label: "Opción",
+        opt_1: "Consulta — 70 €",
+        opt_2: "Guía general — 100 €",
+        opt_3: "Trabajo / finanzas — 150 €",
+        opt_4: "Amor / relación — 200 €",
+        opt_5: "Protección espiritual — 250 €",
+        start_btn: "Iniciar chat",
+        resume_btn: "Reanudar chat",
+        resume_prefix: "Chat guardado para",
+        new_chat_btn: "Nuevo chat",
+        msg_placeholder: "Escribe tu mensaje...",
+        send_btn: "Enviar",
+        new_reply_title: "Nueva respuesta",
+        new_reply_body: "Te han respondido en el chat."
+      },
+      pt: {
+        page_title: "Consulta de vidência — Chat",
+        join_title: "Espaço de consulta",
+        join_sub: "Digite seu nome e escolha sua opção para iniciar o chat.",
+        name_label: "Seu nome",
+        name_placeholder: "Ex.: Camille",
+        formula_label: "Opção",
+        opt_1: "Consulta — 70 €",
+        opt_2: "Orientação geral — 100 €",
+        opt_3: "Trabalho / finanças — 150 €",
+        opt_4: "Amor / relacionamento — 200 €",
+        opt_5: "Proteção espiritual — 250 €",
+        start_btn: "Iniciar chat",
+        resume_btn: "Retomar conversa",
+        resume_prefix: "Conversa salva para",
+        new_chat_btn: "Nova conversa",
+        msg_placeholder: "Escreva sua mensagem...",
+        send_btn: "Enviar",
+        new_reply_title: "Nova resposta",
+        new_reply_body: "Você recebeu uma resposta no chat."
+      },
+      it: {
+        page_title: "Consulenza di cartomanzia — Chat",
+        join_title: "Area di consulenza",
+        join_sub: "Inserisci il tuo nome e scegli l'opzione per avviare la chat.",
+        name_label: "Il tuo nome",
+        name_placeholder: "Es.: Camille",
+        formula_label: "Opzione",
+        opt_1: "Consulenza — 70 €",
+        opt_2: "Guida generale — 100 €",
+        opt_3: "Lavoro / finanze — 150 €",
+        opt_4: "Amore / relazione — 200 €",
+        opt_5: "Protezione spirituale — 250 €",
+        start_btn: "Avvia chat",
+        resume_btn: "Riprendi chat",
+        resume_prefix: "Chat salvata per",
+        new_chat_btn: "Nuova chat",
+        msg_placeholder: "Scrivi il tuo messaggio...",
+        send_btn: "Invia",
+        new_reply_title: "Nuova risposta",
+        new_reply_body: "Hai ricevuto una risposta in chat."
+      }
+    };
+    const params = new URLSearchParams(window.location.search);
+    const urlLang = (params.get('lang') || '').toLowerCase();
+    const savedLang = (localStorage.getItem('voyance_lang') || '').toLowerCase();
+    const activeLang = CLIENT_I18N[urlLang] ? urlLang : (CLIENT_I18N[savedLang] ? savedLang : 'fr');
+    localStorage.setItem('voyance_lang', activeLang);
+    document.documentElement.lang = activeLang;
+
+    const dict = CLIENT_I18N[activeLang];
+    document.querySelectorAll('[data-i18n]').forEach((el) => {
+      const key = el.getAttribute('data-i18n');
+      if (dict[key]) {
+        if (el.tagName === 'TITLE') document.title = dict[key];
+        else el.textContent = dict[key];
+      }
+    });
+    document.querySelectorAll('[data-i18n-placeholder]').forEach((el) => {
+      const key = el.getAttribute('data-i18n-placeholder');
+      if (dict[key]) el.placeholder = dict[key];
+    });
+
+    const PROFILE_KEY = 'voyance_client_profile';
+    const SESSION_KEY = 'voyance_session_id';
+    const UNREAD_COUNT_KEY = 'voyance_unread_count';
+    const UNREAD_PREVIEW_KEY = 'voyance_unread_preview';
+
+    const titreInitial = document.title;
+    let unreadLocal = 0;
+    let blinkTimer = null;
+    let isJoining = false;
+
+    document.addEventListener('click', () => {
+      if ('Notification' in window && Notification.permission === 'default') {
+        Notification.requestPermission().catch(() => {});
+      }
+    }, { once: true });
+
+    function playSoftBeep() {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = 740;
+        gain.gain.value = 0.06;
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.14);
+      } catch (_) {}
+    }
+
+    function startBlinkTitle() {
+      if (blinkTimer) return;
+      blinkTimer = setInterval(() => {
+        document.title = document.title === titreInitial
+          ? `(${unreadLocal}) ${dict.new_reply_title}`
+          : titreInitial;
+      }, 1000);
+    }
+
+    function stopBlinkTitle() {
+      unreadLocal = 0;
+      if (blinkTimer) {
+        clearInterval(blinkTimer);
+        blinkTimer = null;
+      }
+      document.title = titreInitial;
+    }
+
+    function clearUnreadState() {
+      localStorage.setItem(UNREAD_COUNT_KEY, '0');
+      localStorage.setItem(UNREAD_PREVIEW_KEY, '');
+      stopBlinkTitle();
+
+      const sid = localStorage.getItem(SESSION_KEY);
+      if (sid) {
+        fetch('/api/unread/clear', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ sessionId: sid })
+        }).catch(() => {});
+      }
+    }
+
+    function recordUnreadAdminMessage(msg) {
+      const text = String(msg?.text || dict.new_reply_body).slice(0, 110);
+      const next = Number(localStorage.getItem(UNREAD_COUNT_KEY) || '0') + 1;
+      localStorage.setItem(UNREAD_COUNT_KEY, String(next));
+      localStorage.setItem(UNREAD_PREVIEW_KEY, text);
+
+      if (document.hidden || !document.hasFocus()) {
+        unreadLocal += 1;
+        startBlinkTitle();
+        playSoftBeep();
+        if ('Notification' in window && Notification.permission === 'granted') {
+          const notif = new Notification('Lune claire Sarah', { body: text, tag: 'admin-reply' });
+          notif.onclick = () => { window.focus(); clearUnreadState(); notif.close(); };
+        }
+      }
+    }
+
+    window.addEventListener('focus', clearUnreadState);
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) clearUnreadState();
+    });
+
+    const socket = io();
+    const joinBox = document.getElementById('join-box');
+    const chatBox = document.getElementById('chat-box');
+    const resumeBox = document.getElementById('resume-box');
+    const resumeInfo = document.getElementById('resume-info');
+    const resumeBtn = document.getElementById('resume-btn');
+    const newChatBtn = document.getElementById('new-chat-btn');
+    const joinForm = document.getElementById('join-form');
+    const msgForm = document.getElementById('msg-form');
+    const msgInput = document.getElementById('msg-input');
+    const messagesEl = document.getElementById('messages');
+    const nameInput = document.getElementById('client-name');
+    const formulaSelect = document.getElementById('formula');
+
+    function createSessionId() {
+      const id = 'sess_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
+      localStorage.setItem(SESSION_KEY, id);
+      return id;
+    }
+
+    let sessionId = localStorage.getItem(SESSION_KEY) || createSessionId();
+
+    function loadSavedProfile() {
+      try {
+        const parsed = JSON.parse(localStorage.getItem(PROFILE_KEY) || 'null');
+        if (parsed && typeof parsed.name === 'string' && parsed.name.trim()) return parsed;
+        return null;
+      } catch {
+        return null;
+      }
+    }
+
+    function saveProfile(name, formula) {
+      localStorage.setItem(PROFILE_KEY, JSON.stringify({ name: name.trim(), formula }));
+    }
+
+    function getFormulaLabel(formulaValue) {
+      const match = Array.from(formulaSelect.options).find((opt) => opt.value === formulaValue);
+      return match ? match.textContent : formulaValue;
+    }
+
+    function openChatView(name, formulaValue) {
+      const cleanName = String(name || loadSavedProfile()?.name || nameInput.value || '').trim();
+      if (!cleanName) return;
+      const cleanFormula = formulaValue || loadSavedProfile()?.formula || formulaSelect.value;
+      document.getElementById('display-name').textContent = cleanName;
+      document.getElementById('display-formula').textContent = getFormulaLabel(cleanFormula);
+      joinBox.style.display = 'none';
+      chatBox.style.display = 'block';
+      clearUnreadState();
+      msgInput.focus();
+    }
+
+    function addMessage(msg) {
+      const div = document.createElement('div');
+      div.className = 'msg ' + (msg.sender === 'client' ? 'client' : 'admin');
+      div.innerHTML = `
+        <div>${escapeHtml(msg.text)}</div>
+        <div class="meta">${escapeHtml(msg.author)} · ${escapeHtml(msg.time)}</div>
+      `;
+      messagesEl.appendChild(div);
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    const formuleParam = params.get('formule');
+    if (formuleParam) {
+      const match = Array.from(formulaSelect.options).find((opt) => opt.value === formuleParam);
+      if (match) formulaSelect.value = formuleParam;
+    }
+
+    const savedProfile = loadSavedProfile();
+    if (savedProfile?.name) {
+      nameInput.value = savedProfile.name;
+      if (savedProfile.formula && !formuleParam) {
+        const match = Array.from(formulaSelect.options).find((opt) => opt.value === savedProfile.formula);
+        if (match) formulaSelect.value = savedProfile.formula;
+      }
+      resumeInfo.textContent = `${dict.resume_prefix} ${savedProfile.name}`;
+      resumeBox.style.display = 'flex';
+    }
+
+    function requestResume() {
+      if (isJoining) return;
+      socket.emit('client:resume', { sessionId });
+    }
+
+    socket.on('connect', () => {
+      const prof = loadSavedProfile();
+      if (chatBox.style.display === 'block' && prof?.name) {
+        socket.emit('client:join', {
+          sessionId,
+          name: prof.name,
+          formula: prof.formula || formulaSelect.value,
+          lang: activeLang
+        });
+      } else if (prof?.name) {
+        requestResume();
+      }
+    });
+
+    resumeBtn.addEventListener('click', requestResume);
+
+    newChatBtn.addEventListener('click', () => {
+      isJoining = false;
+      sessionId = createSessionId();
+      localStorage.removeItem(PROFILE_KEY);
+      clearUnreadState();
+      messagesEl.innerHTML = '';
+      resumeBox.style.display = 'none';
+      chatBox.style.display = 'none';
+      joinBox.style.display = 'block';
+      nameInput.value = '';
+      nameInput.focus();
+    });
+
+    joinForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const name = nameInput.value.trim();
+      const formulaValue = formulaSelect.value;
+      if (!name) return;
+
+      isJoining = true;
+      saveProfile(name, formulaValue);
+      openChatView(name, formulaValue);
+
+      socket.emit('client:join', { sessionId, name, formula: formulaValue, lang: activeLang });
+    });
+
+    msgForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const text = msgInput.value.trim();
+      if (!text) return;
+      socket.emit('client:message', { sessionId, text });
+      msgInput.value = '';
+      msgInput.focus();
+    });
+
+    socket.on('session:resumed', (data) => {
+      isJoining = false;
+      const prof = loadSavedProfile();
+      const name = (data?.name && data.name.trim()) || prof?.name || nameInput.value.trim();
+      if (!name) return;
+      const formulaValue = data?.formula || prof?.formula || formulaSelect.value;
+      saveProfile(name, formulaValue);
+      openChatView(name, formulaValue);
+      messagesEl.innerHTML = '';
+      (data.messages || []).forEach(addMessage);
+    });
+
+    socket.on('session:not_found', () => {
+      resumeBox.style.display = 'none';
+      const prof = loadSavedProfile();
+      if (prof?.name && (chatBox.style.display === 'block' || isJoining)) {
+        socket.emit('client:join', {
+          sessionId,
+          name: prof.name,
+          formula: prof.formula || formulaSelect.value,
+          lang: activeLang
+        });
+      }
+    });
+
+    socket.on('session:history', (history) => {
+      isJoining = false;
+      const prof = loadSavedProfile();
+      if (prof?.name) {
+        openChatView(prof.name, prof.formula || formulaSelect.value);
+      }
+      messagesEl.innerHTML = '';
+      (history || []).forEach(addMessage);
+      clearUnreadState();
+    });
+
+    socket.on('chat:message', ({ sessionId: incomingId, msg }) => {
+      if (incomingId === sessionId) {
+        addMessage(msg);
+        if (msg && msg.sender !== 'client') {
+          recordUnreadAdminMessage(msg);
+        }
+      }
+    });
+  </script>
+</body>
+</html>
