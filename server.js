@@ -26,6 +26,8 @@ function loadSessions() {
       s.online = false;
       if (!Array.isArray(s.messages)) s.messages = [];
       if (!s.lastActivity) s.lastActivity = 0;
+      if (typeof s.unreadCount !== 'number') s.unreadCount = 0;
+      if (typeof s.unreadPreview !== 'string') s.unreadPreview = '';
     });
     return parsed;
   } catch {
@@ -54,7 +56,40 @@ function getSortedSessions() {
   return Object.values(sessions).sort((a, b) => (b.lastActivity || 0) - (a.lastActivity || 0));
 }
 
+function clearSessionUnread(sessionId) {
+  const session = sessions[sessionId];
+  if (!session) return false;
+  session.unreadCount = 0;
+  session.unreadPreview = '';
+  saveSessions();
+  return true;
+}
+
+app.use(express.json());
 app.use(express.static(path.join(__dirname, 'public')));
+
+// Vérification des messages non lus pour le bandeau de index.html
+app.get('/api/unread', (req, res) => {
+  const sessionId = String(req.query.sessionId || '').trim();
+  const session = sessionId ? sessions[sessionId] : null;
+  if (!session || !session.unreadCount) {
+    return res.json({ unread: false, count: 0, preview: '' });
+  }
+  return res.json({
+    unread: true,
+    count: session.unreadCount,
+    preview: session.unreadPreview || ''
+  });
+});
+
+// Remise à zéro quand la cliente ouvre ou lit le chat
+app.post('/api/unread/clear', (req, res) => {
+  const sessionId = String(req.body?.sessionId || '').trim();
+  if (sessionId) {
+    clearSessionUnread(sessionId);
+  }
+  return res.json({ ok: true });
+});
 
 app.get('/admin', (req, res) => {
   res.sendFile(path.join(__dirname, 'admin.html'));
@@ -74,6 +109,8 @@ io.on('connection', (socket) => {
     socket.data.role = 'client';
     session.online = true;
     session.lastActivity = Date.now();
+    session.unreadCount = 0;
+    session.unreadPreview = '';
 
     socket.emit('session:resumed', {
       sessionId: session.sessionId,
@@ -109,12 +146,16 @@ io.on('connection', (socket) => {
         online: true,
         createdAt: now,
         lastActivity: now,
+        unreadCount: 0,
+        unreadPreview: '',
         messages: []
       };
     } else {
       existing.name = cleanName;
       existing.online = true;
       existing.lastActivity = now;
+      existing.unreadCount = 0;
+      existing.unreadPreview = '';
       if (formula) existing.formula = formula;
       if (lang) existing.lang = lang;
     }
@@ -183,6 +224,18 @@ io.on('connection', (socket) => {
 
     session.messages.push(msg);
     session.lastActivity = now;
+
+    // Si aucun socket client n'est actuellement connecté sur cette session, on garde le compteur non lu
+    const roomSockets = io.sockets.adapter.rooms.get(sessionId);
+    const hasOnlineClientSocket = Array.from(roomSockets || []).some((socketId) => {
+      const s = io.sockets.sockets.get(socketId);
+      return s && s.data?.role === 'client';
+    });
+
+    if (!hasOnlineClientSocket || !session.online) {
+      session.unreadCount = (session.unreadCount || 0) + 1;
+      session.unreadPreview = msg.text.slice(0, 110);
+    }
 
     io.to(sessionId).emit('chat:message', { sessionId, msg });
     io.to('admins').emit('chat:message', { sessionId, msg });
